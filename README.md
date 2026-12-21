@@ -6,11 +6,72 @@ Best Agent is my project for exploring how a local language model can support so
 
 The project is being developed in the context of the [Kaggle Gemma 4 Developer Agent competition](https://www.kaggle.com/competitions/gemma-4-developer-agent).
 
-> **Project status:** Early scaffold / active development. The repository currently contains the initial configuration, prompt, skill, and sub-agent file structure. The complete agent workflow and runnable implementation are not yet available. Planned capabilities below describe the direction of the project, not features that are already working.
+> **Project status:** Early scaffold / active development. The repository currently contains the initial configuration, prompt, skill, and sub-agent file structure. The complete agent workflow and runnable implementation are not yet available. The architecture below is a target design, not a claim that these components are already implemented or integrated.
 
 ## Vision
 
 Move beyond a chat interface that only explains code. The goal is to build an agentic workflow that can inspect a repository, form a plan, use focused tools, make controlled edits, and validate the result—with a strong emphasis on local/offline execution and predictable behavior.
+
+## Architecture
+
+The diagram below illustrates the intended flow. A task is coordinated by the orchestrator, specialist agents handle focused responsibilities, and a guarded tool layer mediates repository access, edits, and validation. The verifier can send failed checks back for further investigation and correction.
+
+```mermaid
+flowchart TB
+    U["Developer / Coding Task"] --> O["Orchestrator"]
+    
+    subgraph LOCAL["Local Agent Runtime"]
+        M["Gemma 4 Model"]
+        O <--> M
+        
+        O --> N["Navigator Agent"]
+        O --> A["Analyzer Agent"]
+        O --> E["Editor Agent"]
+        O --> V["Verifier Agent"]
+        
+        N --> C["Repository Context"]
+        C --> A
+        A --> P["Change Plan"]
+        P --> E
+        E --> V
+        V -->|"Checks fail: investigate / revise"| A
+    end
+
+    subgraph TOOLS["Guarded Developer Tools"]
+        FS["Repository & File Tools"]
+        ED["Controlled Edit Operations"]
+        TEST["Test / Lint / Validation"]
+    end
+
+    N <--> FS
+    E <--> ED
+    V <--> TEST
+    V --> R["Reviewed Result & Change Summary"]
+    R --> U
+
+    SK["Reusable Skills<br/>Failure Analysis · Localization · Safe Editing"] -.-> N
+    SK -.-> A
+    SK -.-> E
+    SK -.-> V
+
+    style LOCAL fill:#eaf3ff,stroke:#3973ac,stroke-width:1px
+    style TOOLS fill:#f4f4f4,stroke:#777,stroke-width:1px
+```
+
+### Architecture responsibilities
+
+| Component | Intended responsibility |
+|---|---|
+| **Gemma 4 model** | Local reasoning and language-model capability for agent tasks |
+| **Orchestrator** | Coordinate the task lifecycle, manage context, and delegate work |
+| **Navigator** | Locate relevant files and gather repository context |
+| **Analyzer** | Investigate failures, trace likely causes, and propose a change plan |
+| **Editor** | Prepare and apply focused, controlled code changes |
+| **Verifier** | Review the diff and run relevant checks |
+| **Guarded tools** | Provide constrained repository, editing, and validation operations |
+| **Reusable skills** | Capture procedures for failure analysis, localization, and safe editing |
+
+These are planned roles represented by the initial repository scaffold. Their implementation, tool contracts, and integration are still in progress.
 
 ## Intended workflow
 
@@ -20,23 +81,6 @@ Move beyond a chat interface that only explains code. The goal is to build an ag
 4. **Plan** — propose a small, reviewable sequence of changes.
 5. **Edit safely** — make focused changes while preserving unrelated code.
 6. **Verify** — run relevant checks and inspect the resulting diff before considering the task complete.
-
-## Planned architecture
-
-The current repository layout sketches a modular, multi-agent design:
-
-| Component | Intended responsibility |
-|---|---|
-| Orchestrator | Coordinate the task lifecycle and delegate work |
-| Navigator | Locate relevant files and gather repository context |
-| Analyzer | Investigate failures and reason about root causes |
-| Editor | Prepare and apply focused code changes |
-| Verifier | Review changes and evaluate validation results |
-| Skills | Package reusable procedures for failure analysis, localization, and safe editing |
-| Prompts | Keep role-specific instructions separate and maintainable |
-| Configs | Centralize model sampling and evaluation settings |
-
-These are architectural roles represented by the initial repository scaffold; their implementation and integration are still in progress.
 
 ## Repository structure
 
